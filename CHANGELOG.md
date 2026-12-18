@@ -2,6 +2,18 @@
 
 All notable changes to `home-egress-skill` are documented here.
 
+## [2.1.1] — 2026-12-18
+
+### Added
+
+- **`urnetwork hunt` automated residential screening**: Added `skills/home-egress/scripts/hunt.py` and wired `urnetwork hunt` into `egress.py` with multi-city location discovery, cross-run exclusion caching, commercial-transit filtering, `URLError`/`429` backoff retries, two-stage probing, and post-restore liveness verification.
+- **`v2rayn` export format**: `urnetwork export --format v2rayn` emits ready-to-use v2rayN HTTP/TLS/SNI server parameters and percent-encoded URI with default secret masking.
+- **Additional HK/TW broadband PTRs**: Added `.ctinets.com`, `-on-nets.com`, and `.veetime.com` to `RESIDENTIAL_PTR_PATTERNS`.
+
+### Fixed
+
+- **Windows compatibility**: Guarded POSIX-only `os.getuid()`, `os.O_NOFOLLOW`, `os.O_NONBLOCK`, and mode-bit checks across `egress.py` and unit tests while preserving strict POSIX enforcement on Linux/macOS.
+
 ## [2.1.0] — 2026-12-12
 
 Forked and extended from upstream `Aviatorxx/residential-egress-skill` v2.0.0 (MIT).

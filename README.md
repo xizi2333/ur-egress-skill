@@ -17,7 +17,7 @@
 - **Evidence-based exit checks (`check-ip`)**: Runs 3 full `curl` probes (no ambient proxy leakage, no argv credential exposure), queries `api.ipquery.io` over HTTPS plus local reverse DNS, outputs latency stats (`min`/`avg`/`max`) and a boolean `assessment.checks` breakdown, and enforces `--strict` (exit `3` on unmet checks).
 - **Cross-session drift ledger (`ledger`)**: Summarizes private `0600` JSONL audit ledgers written by `check-ip --ledger` — tracking pass rate, unique IPs, countries, per-label rollups, and IP drift transitions (`--fail-on-drift`).
 - **Whitelist OpenVPN auditor (`ovpn-audit`)**: Scans untrusted `.ovpn` files (or Base64 VPN Gate blobs) for dangerous execution/credential directives, blocks unsupported syntax, and writes re-verified `0600` filtered copies.
-- **URnetwork Operator API client (`urnetwork`)**: Anonymous location supply lookup, offline `--dry-run` previews, stdin auth-code login, hosted proxy management, in-memory verification (`--urnetwork-client-id`), and private `0600` exports for **Clash/Mihomo**, **sing-box**, **Shadowrocket**, **curl**, and standard **proxy URI**.
+- **URnetwork Operator API & automated hunter (`urnetwork`)**: Anonymous multi-city location lookup, offline `--dry-run` previews, stdin auth-code login, automated `urnetwork hunt` (multi-city discovery, datacenter/commercial-transit exclusion, backoff retries, two-stage probing, post-restore liveness verification), hosted proxy management, in-memory checks (`--urnetwork-client-id`), and private exports for **v2rayN**, **Clash/Mihomo**, **sing-box**, **Shadowrocket**, **curl**, and **proxy URI**.
 - **VPN Gate mode advisor (`vpngate decide`)**: Deterministic 4-mode deployment triage for [`vpngate-auto-sub`](https://github.com/erick-hj010/vpngate-auto-sub) based strictly on confirmed user assets.
 
 ## Quick start
@@ -63,7 +63,7 @@ python3 "$CLI" vpngate decide --has-vps --json
 | `check-ip` | Run 3-probe stability + latency checks, HTTPS IPQuery + PTR lookup, strict country/IP matching, and optional `0600` JSONL ledger logging. |
 | `ledger` | Summarize a private `0600` JSONL audit ledger (pass rate, unique IPs, countries, per-label rollups, drift events, `--fail-on-drift`). |
 | `ovpn-audit` | Whitelist-audit `.ovpn` configs (supports `- --base64`) and optionally write a re-audited `0600` copy via `--sanitize-out`. |
-| `urnetwork ...` | `login`, `locations`, `providers`, `create`, `list`, `remove`, `rotate`, and `export` (`clash` / `sing-box` / `shadowrocket` / `curl` / `uri`). |
+| `urnetwork ...` | `hunt`, `login`, `locations`, `providers`, `create`, `list`, `remove`, `rotate`, and `export` (`v2rayn` / `clash` / `sing-box` / `shadowrocket` / `curl` / `uri`). |
 | `vpngate decide` | Recommend one of 4 `vpngate-auto-sub` deployment modes from confirmed assets (`--overseas`, `--has-vps`, `--has-airport`, `--has-cloudflare`). |
 
 <details>
@@ -84,13 +84,17 @@ $CLI urnetwork locations --query "Singapore" --type country --json
 printf '%s' "<AUTH_CODE>" | $CLI urnetwork login --code-stdin --save --json
 $CLI urnetwork list --json
 
-# 4. Check a hosted URnetwork proxy in memory and export to sing-box or Clash (0600 file)
+# 4. Auto-hunt a clean US residential node in memory and export directly to v2rayN
+$CLI urnetwork hunt --country US --replace-existing --export-format v2rayn --export-out "$HOME/ur-v2rayn.txt" --json
+
+# 5. Check an existing hosted URnetwork proxy in memory and export to sing-box or Clash
 $CLI check-ip --urnetwork-client-id "$PROXY_ID" --expect-country US --strict --json
+$CLI urnetwork export --client-id "$PROXY_ID" --format v2rayn --protocol https --out "$HOME/ur-v2rayn.txt"
 $CLI urnetwork export --client-id "$PROXY_ID" --format sing-box --protocol https --out "$HOME/ur-singbox.json"
 $CLI urnetwork export --client-id "$PROXY_ID" --format clash --protocol https --out "$HOME/ur-clash.yaml"
 $CLI urnetwork export --client-id "$PROXY_ID" --format uri --protocol https --out "$HOME/ur-proxy.uri"
 
-# 5. Audit a downloaded OpenVPN profile before running it
+# 6. Audit a downloaded OpenVPN profile before running it
 $CLI ovpn-audit candidate.ovpn --sanitize-out "$HOME/filtered.ovpn" --json
 ```
 
@@ -105,6 +109,7 @@ Building on upstream `residential-egress-skill` v2.0.0, this release adds:
 3. **Structured gate breakdown & latency stats**: `check-ip --json` now outputs `latency_summary` (`min_ms`, `avg_ms`, `max_ms`) and `assessment.checks` (boolean map of every strict gate) so AI agents don't need to parse prose to see what failed.
 4. **Broader residential PTR & datacenter coverage**: Added broadband PTR patterns across Hong Kong, Singapore, Taiwan, South Korea, Australia/New Zealand, Europe, and North America, plus additional VPS/cloud datacenter signatures.
 5. **`pyproject.toml` packaging & `sing-box` diagnostics**: Installable via `pipx` / `uv tool install` as `home-egress`, while keeping zero third-party runtime dependencies and full compatibility with `npx skills add`.
+6. **Automated `urnetwork hunt` & `v2rayn` export + Windows compatibility**: Added `urnetwork hunt` ([`skills/home-egress/scripts/hunt.py`](skills/home-egress/scripts/hunt.py)) for multi-city residential screening with retry/backoff, cross-run datacenter exclusion, commercial-transit filtering, and post-restore liveness checks; added `urnetwork export --format v2rayn`; fixed POSIX-only `os.getuid`/`O_NOFOLLOW` calls so ledger, auth, and exports run cleanly on Windows as well as Linux/macOS.
 
 ## Testing
 

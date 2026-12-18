@@ -31,6 +31,12 @@ Thumbs.db
 # Private v2 exports and local test outputs
 egress-private.*
 *.jsonl
+*v2rayn*.txt
+ur-residential-*
+*hunt*results*.json
+*hunt*report*.md
+*locations_cache*.json
+*rejected_provider_ids*.json
 .egress-backup.*/
 .egress-stage.*/
 .home-egress-backup.*/
