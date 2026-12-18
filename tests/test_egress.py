@@ -497,7 +497,9 @@ class TestEndToEndMockServers(unittest.TestCase):
                 self.assertTrue(login_out["ok"])
                 self.assertNotIn("urn_live_key_9876543210", login_out["api_key"])
                 creds_file = Path(tmpdir) / "urnetwork.json"
-                self.assertEqual(stat.S_IMODE(creds_file.stat().st_mode), 0o600)
+                self.assertTrue(creds_file.exists())
+                if os.name != "nt":
+                    self.assertEqual(stat.S_IMODE(creds_file.stat().st_mode), 0o600)
 
                 # 2. Locations filter country only
                 r = run_cli("urnetwork", "locations", "--query", "United States", "--type", "country", "--json")

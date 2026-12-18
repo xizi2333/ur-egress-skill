@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 VERSION = "2.1.0"
+IS_WINDOWS = os.name == "nt"
 URNETWORK_API_BASE = os.environ.get("URNETWORK_API_BASE", "https://api.bringyour.com").rstrip("/")
 DEFAULT_CONFIG_DIR = Path(
     os.environ.get("HOME_EGRESS_CONFIG_DIR")
@@ -174,6 +175,9 @@ RESIDENTIAL_PTR_PATTERNS = [
     r"\.tpgi\.com\.au$",
     r"\.aussiebb\.net$",
     r"\.spark\.co\.nz$",
+    r"\.ctinets\.com$",
+    r"-on-nets\.com$",
+    r"\.veetime\.com$",
 ]
 
 # Known datacenter / cloud PTR or org signals
@@ -256,6 +260,26 @@ def checked_url(value: str, *, proxy: bool = False, loopback: bool = False):
     ):
         raise InputError("Expected an HTTPS endpoint without userinfo.")
     return parts
+
+
+def _open_flags(base_flags: int) -> int:
+    return base_flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+
+
+def _is_private_file_stat(path: Path, info: os.stat_result) -> bool:
+    if path.is_symlink() or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        return False
+    if IS_WINDOWS:
+        return True
+    return info.st_uid == os.getuid() and not (info.st_mode & 0o077)
+
+
+def _is_private_dir_stat(path: Path, info: os.stat_result) -> bool:
+    if path.is_symlink() or not stat.S_ISDIR(info.st_mode):
+        return False
+    if IS_WINDOWS:
+        return True
+    return info.st_uid == os.getuid() and not (info.st_mode & 0o022)
 
 
 def private_write(path: Path, data: str, *, replace: bool = False) -> None:
@@ -722,16 +746,13 @@ def classify_exit_ip(
 
 
 def append_ledger(ledger_path: Path, entry: Dict[str, Any]) -> None:
+    if ledger_path.is_symlink():
+        raise InputError("Ledger must be a private, single-link regular file (chmod 600).")
     ledger_path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-    flags = os.O_APPEND | os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
+    flags = _open_flags(os.O_APPEND | os.O_WRONLY | os.O_CREAT)
     with os.fdopen(os.open(ledger_path, flags, 0o600), "a", encoding="utf-8") as fh:
         info = os.fstat(fh.fileno())
-        if (
-            not stat.S_ISREG(info.st_mode)
-            or info.st_nlink != 1
-            or info.st_uid != os.getuid()
-            or info.st_mode & 0o077
-        ):
+        if not _is_private_file_stat(ledger_path, info):
             raise InputError("Ledger must be a private, single-link regular file (chmod 600).")
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
@@ -913,19 +934,16 @@ def cmd_check_ip(args: argparse.Namespace) -> int:
 
 def read_private_ledger(ledger_path: Path, limit_bytes: int = 4_194_304) -> Tuple[List[Dict[str, Any]], int]:
     """Read a private 0600 JSONL audit ledger safely without following symlinks."""
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    if ledger_path.is_symlink():
+        raise OSError("Refusing symlink ledger.")
+    flags = _open_flags(os.O_RDONLY)
     try:
         fd = os.open(ledger_path, flags)
     except FileNotFoundError:
         raise InputError("Ledger file not found.") from None
     with os.fdopen(fd, "rb") as fh:
         info = os.fstat(fd)
-        if (
-            not stat.S_ISREG(info.st_mode)
-            or info.st_nlink != 1
-            or info.st_uid != os.getuid()
-            or info.st_mode & 0o077
-        ):
+        if not _is_private_file_stat(ledger_path, info):
             raise InputError("Ledger must be a private, single-link regular file (chmod 600).")
         raw = fh.read(limit_bytes + 1)
     if len(raw) > limit_bytes:
@@ -1236,13 +1254,7 @@ def cmd_ovpn_audit(args: argparse.Namespace) -> int:
 def private_credentials_file() -> bool:
     try:
         st = DEFAULT_URNETWORK_CREDS.lstat()
-        return (
-            stat.S_ISREG(st.st_mode)
-            and not st.st_mode & 0o077
-            and st.st_uid == os.getuid()
-            and st.st_nlink == 1
-            and not DEFAULT_CONFIG_DIR.is_symlink()
-        )
+        return _is_private_file_stat(DEFAULT_URNETWORK_CREDS, st) and not DEFAULT_CONFIG_DIR.is_symlink()
     except OSError:
         return False
 
@@ -1255,15 +1267,10 @@ def load_urnetwork_token(explicit_env: Optional[str] = None) -> Tuple[Optional[s
             return value, f"env:{name}"
     if not explicit_env and private_credentials_file():
         try:
-            fd = os.open(DEFAULT_URNETWORK_CREDS, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            fd = os.open(DEFAULT_URNETWORK_CREDS, _open_flags(os.O_RDONLY))
             with os.fdopen(fd, "rb") as fh:
                 info = os.fstat(fd)
-                if (
-                    not stat.S_ISREG(info.st_mode)
-                    or info.st_uid != os.getuid()
-                    or info.st_mode & 0o077
-                    or info.st_nlink != 1
-                ):
+                if not _is_private_file_stat(DEFAULT_URNETWORK_CREDS, info):
                     return None, None
                 data = read_object(fh, 65536)
             token = data.get("api_key") or data.get("by_jwt")
@@ -1278,7 +1285,7 @@ def save_urnetwork_creds(payload: Dict[str, Any]) -> Path:
     # Never merge an old account's preferred API key into a new JWT login.
     DEFAULT_CONFIG_DIR.mkdir(parents=True, mode=0o700, exist_ok=True)
     info = DEFAULT_CONFIG_DIR.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+    if not _is_private_dir_stat(DEFAULT_CONFIG_DIR, info):
         raise InputError("Use a private config directory owned by the current user.")
     data = {**payload, "updated_at_utc": utc_now_iso()}
     private_write(DEFAULT_URNETWORK_CREDS, json.dumps(data, indent=2) + "\n", replace=True)
@@ -1503,6 +1510,34 @@ def format_proxy_export(
         scheme = "socks5h" if protocol == "socks5" else protocol
         user = urllib.parse.quote(shown_token, safe="") if reveal else "***"
         snippet = f"{scheme}://{user}:@{host}:{port}"
+    elif fmt == "v2rayn":
+        scheme = "socks5h" if protocol == "socks5" else protocol
+        user_enc = urllib.parse.quote(shown_token, safe="") if reveal else "***"
+        uri_line = f"{scheme}://{user_enc}:@{host}:{port}"
+        if protocol == "https":
+            tls_lines = [
+                "Transport TLS : tls",
+                f"SNI           : {host}",
+                "Skip Cert     : false",
+            ]
+        elif protocol == "socks5":
+            tls_lines = ["Transport TLS : none (SOCKS5)"]
+        else:
+            tls_lines = ["Transport TLS : none (HTTP)"]
+        snippet = "\n".join(
+            [
+                f"# v2rayN Server Parameters ({name} / {protocol.upper()})",
+                f"Protocol      : {'SOCKS' if protocol == 'socks5' else 'HTTP'}",
+                f"Address       : {host}",
+                f"Port          : {port}",
+                f"Username      : {shown_token}",
+                'Password      : ""',
+                *tls_lines,
+                "",
+                "# Standard Proxy URI:",
+                uri_line,
+            ]
+        )
     else:
         raise InputError("Unsupported export format.")
 
@@ -2171,11 +2206,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ur_rot.set_defaults(func=cmd_urnetwork_rotate)
 
     p_ur_exp = ur_sub.add_parser(
-        "export", help="Export proxy snippet for curl, Clash/Mihomo, sing-box, Shadowrocket, or URI."
+        "export", help="Export proxy snippet for curl, Clash/Mihomo, sing-box, Shadowrocket, v2rayN, or URI."
     )
     p_ur_exp.add_argument("--client-id", required=True, help="Proxy client ID to export.")
     p_ur_exp.add_argument(
-        "--format", choices=["curl", "clash", "sing-box", "shadowrocket", "uri"], required=True
+        "--format", choices=["curl", "clash", "sing-box", "shadowrocket", "uri", "v2rayn"], required=True
     )
     p_ur_exp.add_argument("--protocol", choices=["https", "http", "socks5"], default="https")
     p_ur_exp.add_argument("--name", help="Display name in exported client config.")

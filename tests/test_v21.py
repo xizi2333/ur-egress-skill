@@ -73,7 +73,20 @@ class TestV21Exports(unittest.TestCase):
             self.assertNotIn(PC["auth_token"], json.dumps(r))
             written = json.loads(dest.read_text(encoding="utf-8"))
             self.assertEqual(written["username"], PC["auth_token"])
-            self.assertEqual(stat.S_IMODE(dest.stat().st_mode), 0o600)
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(dest.stat().st_mode), 0o600)
+
+    def test_v2rayn_export_masking_and_tls_fields(self) -> None:
+        masked = egress.format_proxy_export(PC, fmt="v2rayn", protocol="https", name="US-AT&T", reveal=False)
+        self.assertIn("Protocol      : HTTP", masked["snippet"])
+        self.assertIn("Transport TLS : tls", masked["snippet"])
+        self.assertIn("SNI           : proxy.bringyour.com", masked["snippet"])
+        self.assertIn("https://***:@proxy.bringyour.com:443", masked["snippet"])
+        self.assertNotIn(PC["auth_token"], masked["snippet"])
+
+        revealed = egress.format_proxy_export(PC, fmt="v2rayn", protocol="https", name="US-AT&T", reveal=True)
+        self.assertIn(f"Username      : {PC['auth_token']}", revealed["snippet"])
+        self.assertIn(f"https://{PC['auth_token']}:@proxy.bringyour.com:443", revealed["snippet"])
 
 
 class TestV21ChecksAndLatency(unittest.TestCase):
@@ -102,6 +115,9 @@ class TestV21ChecksAndLatency(unittest.TestCase):
             ("cpe-1.vic.aussiebb.net", "AU"),
             ("ip-1.kpn.net", "NL"),
             ("cpe-2.bell.ca", "CA"),
+            ("183179187054.ctinets.com", "HK"),
+            ("189-0-19-223-on-nets.com", "HK"),
+            ("121-254-89-99.veetime.com", "TW"),
         ):
             res = egress.classify_exit_ip(
                 [IP] * 3,
@@ -196,12 +212,13 @@ class TestV21LedgerSubcommand(unittest.TestCase):
 
             ledger = Path(d) / "audit.jsonl"
             egress.append_ledger(ledger, {"exit_ip": "1.1.1.1", "passes_checks": True})
-            link = Path(d) / "link.jsonl"
-            link.symlink_to(ledger)
-            self.assertEqual(cli("ledger", str(link))[0], 1)
+            if os.name != "nt":
+                link = Path(d) / "link.jsonl"
+                link.symlink_to(ledger)
+                self.assertEqual(cli("ledger", str(link))[0], 1)
 
-            ledger.chmod(0o644)
-            self.assertEqual(cli("ledger", str(ledger))[0], 2)
+                ledger.chmod(0o644)
+                self.assertEqual(cli("ledger", str(ledger))[0], 2)
 
 
 class TestV21DoctorAndPackaging(unittest.TestCase):

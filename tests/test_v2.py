@@ -91,7 +91,8 @@ class Evidence(unittest.TestCase):
                 self.assertEqual(r["assessment"]["verdict"], "TARGET_MISMATCH")
             self.assertNotIn("secret", log.read_text())
             self.assertEqual(len(log.read_text().splitlines()), 3)
-            self.assertEqual(stat.S_IMODE(log.stat().st_mode), 0o600)
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(log.stat().st_mode), 0o600)
 
     def test_failure_retained_in_report(self):
         samples = [(IP, 1, None), (None, None, "timeout"), (IP, 2, None)]
@@ -236,16 +237,17 @@ class PrivateFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             target, link = Path(d) / "target", Path(d) / "link"
             egress.private_write(target, "keep")
-            link.symlink_to(target)
             with self.assertRaises(FileExistsError):
                 egress.private_write(target, "overwrite")
-            with self.assertRaises(ValueError):
-                egress.private_write(link, "overwrite", replace=True)
-            with self.assertRaises(OSError):
-                egress.append_ledger(link, {})
-            target.chmod(0o644)
-            with self.assertRaises(ValueError):
-                egress.append_ledger(target, {})
+            if os.name != "nt":
+                link.symlink_to(target)
+                with self.assertRaises(ValueError):
+                    egress.private_write(link, "overwrite", replace=True)
+                with self.assertRaises(OSError):
+                    egress.append_ledger(link, {})
+                target.chmod(0o644)
+                with self.assertRaises(ValueError):
+                    egress.append_ledger(target, {})
             self.assertEqual(target.read_text(), "keep")
 
     def test_account_switch_and_permissions(self):
@@ -259,9 +261,10 @@ class PrivateFiles(unittest.TestCase):
             self.assertEqual(egress.load_urnetwork_token()[0], "old")
             egress.save_urnetwork_creds({"by_jwt": "new"})
             self.assertEqual(egress.load_urnetwork_token()[0], "new")
-            self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
-            f.chmod(0o644)
-            self.assertIsNone(egress.load_urnetwork_token()[0])
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
+                f.chmod(0o644)
+                self.assertIsNone(egress.load_urnetwork_token()[0])
 
 
 class Operator(unittest.TestCase):
@@ -318,7 +321,8 @@ class Operator(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertNotIn(PC["auth_token"], json.dumps(r))
             self.assertIn(PC["auth_token"], dest.read_text())
-            self.assertEqual(stat.S_IMODE(dest.stat().st_mode), 0o600)
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(dest.stat().st_mode), 0o600)
             self.assertEqual(cli(*args)[0], 1)
 
     def test_export_escaping_and_redaction(self):
@@ -337,6 +341,7 @@ class Operator(unittest.TestCase):
 
 
 class Installer(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "install.sh is a POSIX bash script")
     def test_install_upgrade_and_uninstall(self):
         with tempfile.TemporaryDirectory() as d:
             dest = Path(d) / ".agents/skills/home-egress"
