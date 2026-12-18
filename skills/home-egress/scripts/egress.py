@@ -1914,6 +1914,19 @@ def cmd_urnetwork_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_urnetwork_hunt(args: argparse.Namespace) -> int:
+    """Delegate residential hunting workflow to sibling hunt module."""
+    current_mod = sys.modules[__name__]
+    sys.modules.setdefault("egress", current_mod)
+    script_dir = str(Path(__file__).resolve().parent)
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    import hunt  # noqa: E402
+
+    hunt.egress = current_mod
+    return hunt.cmd_urnetwork_hunt(args)
+
+
 # ---------------------------------------------------------------------------
 # 5. VPN Gate (`vpngate-auto-sub` / `vpngate-home`) Asset Triage (`vpngate decide`)
 # ---------------------------------------------------------------------------
@@ -2220,6 +2233,51 @@ def build_parser() -> argparse.ArgumentParser:
     output.add_argument("--reveal", action="store_true", help="Include raw auth token in exported snippet.")
     p_ur_exp.add_argument("--json", action="store_true", help="Output structured JSON.")
     p_ur_exp.set_defaults(func=cmd_urnetwork_export)
+
+    p_ur_hunt = ur_sub.add_parser(
+        "hunt",
+        help="Automatically search, probe, filter, retain, and export a residential URnetwork proxy.",
+    )
+    p_ur_hunt.add_argument(
+        "--country",
+        dest="countries",
+        nargs="+",
+        help="Target ISO country codes in priority order (default: US CA TW JP HK KR SG).",
+    )
+    p_ur_hunt.add_argument(
+        "--rank-mode",
+        dest="rank_modes",
+        nargs="+",
+        choices=["speed", "quality"],
+        default=["speed", "quality"],
+        help="URnetwork ranking modes to try in order (default: speed quality).",
+    )
+    p_ur_hunt.add_argument("--max-tests", type=int, default=40, help="Max candidate providers to test (default: 40).")
+    p_ur_hunt.add_argument("--max-locations", type=int, default=32, help="Max discovered locations to sample.")
+    p_ur_hunt.add_argument("--per-location-fetch", type=int, default=40, help="Providers requested per query.")
+    p_ur_hunt.add_argument("--max-per-bucket", type=int, default=4, help="Max candidates tested per location/rank.")
+    p_ur_hunt.add_argument("--probes", type=int, default=5, help="Probes for passing candidates (default: 5).")
+    p_ur_hunt.add_argument("--stage1-timeout", type=int, default=8, help="Stage 1 probe timeout in seconds.")
+    p_ur_hunt.add_argument("--target-avg-ms", type=int, default=1400, help="Early-stop avg RTT (ms).")
+    p_ur_hunt.add_argument("--acceptable-avg-ms", type=int, default=1800, help="Acceptable avg RTT after min compares.")
+    p_ur_hunt.add_argument("--min-compare-when-found", type=int, default=5, help="Min tests before acceptable early stop.")
+    p_ur_hunt.add_argument("--description", default="home-hunt", help="Hosted proxy description.")
+    p_ur_hunt.add_argument("--replace-existing", action="store_true", help="Remove existing proxies before hunting.")
+    p_ur_hunt.add_argument("--code-stdin", action="store_true", help="Read 5-min auth code or JWT from stdin.")
+    p_ur_hunt.add_argument("--non-interactive", action="store_true", help="Fail instead of prompting if no token.")
+    p_ur_hunt.add_argument("--token-env", help="Optional custom env var name holding URnetwork token.")
+    p_ur_hunt.add_argument("--exclude-file", help="Optional JSON file caching rejected provider IDs.")
+    p_ur_hunt.add_argument(
+        "--export-format",
+        choices=["v2rayn", "clash", "sing-box", "shadowrocket", "curl", "uri"],
+        default="v2rayn",
+        help="Format when --export-out is given (default: v2rayn).",
+    )
+    p_ur_hunt.add_argument("--export-out", help="Write winning proxy config to a private file outside the repo.")
+    p_ur_hunt.add_argument("--report-out", help="Write masked JSON hunt report to a private file.")
+    p_ur_hunt.add_argument("--dry-run", action="store_true", help="Preview hunt settings offline without auth.")
+    p_ur_hunt.add_argument("--json", action="store_true", help="Output structured JSON.")
+    p_ur_hunt.set_defaults(func=cmd_urnetwork_hunt)
 
     # vpngate
     p_vg = sub.add_parser(

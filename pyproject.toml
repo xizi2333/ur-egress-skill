@@ -39,7 +39,7 @@ Issues = "https://github.com/0xkaka/home-egress-skill/issues"
 home-egress = "egress:main"
 
 [tool.setuptools]
-py-modules = ["egress"]
+py-modules = ["egress", "hunt"]
 
 [tool.setuptools.package-dir]
 "" = "skills/home-egress/scripts"
