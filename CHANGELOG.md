@@ -16,8 +16,6 @@ All notable changes to `home-egress-skill` are documented here.
 
 ## [2.1.0] — 2026-12-12
 
-Forked and extended from upstream `Aviatorxx/residential-egress-skill` v2.0.0 (MIT).
-
 ### Added
 
 - **`urnetwork export` new formats (`sing-box` & `uri`)**: Export URnetwork hosted proxies directly as sing-box JSON outbound objects (with TLS SNI & verification enabled for HTTPS) or standard percent-encoded proxy URIs (`https://`, `http://`, `socks5h://`) for `ALL_PROXY` / Playwright / SDKs, with default credential masking and private `0600` `--out` writes.
@@ -30,6 +28,6 @@ Forked and extended from upstream `Aviatorxx/residential-egress-skill` v2.0.0 (M
 
 - Renamed skill directory and installer target to `home-egress` (`skills/home-egress/`), honoring `HOME_EGRESS_CONFIG_DIR` with backward-compatible fallback to `RESIDENTIAL_EGRESS_CONFIG_DIR`.
 
-## [2.0.0] — 2026-12-12 (Upstream `residential-egress-skill`)
+## [2.0.0] — 2026-12-12
 
 - Evidence-based `RESIDENTIAL_CANDIDATE` verdicts requiring 3/3 successful probes, HTTPS IPQuery metadata, local PTR checks, `--strict` exit code `3`, `--expect-country` / `--expect-ip`, whitelist OpenVPN auditing, private stdin/file credential handling, OpenAPI-aligned URnetwork mutations, and offline + loopback regression tests.

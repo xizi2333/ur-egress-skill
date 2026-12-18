@@ -1,12 +1,12 @@
-# home-egress-skill
+# ur-egress-skill
 
-**拿齐证据再放行的家宽出口核验工具包：出口稳定性与延迟实测、跨时段 IP 漂移台账分析、OpenVPN 白名单安全审计，以及 URnetwork / VPN Gate 代理管理。**
+**拿齐证据再放行的家宽出口核验与自动筛选工具包：URnetwork 自动猎手、出口稳定性与延迟实测、跨时段 IP 漂移台账分析、OpenVPN 白名单安全审计，以及 v2rayN / Clash / sing-box 一键导出。**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B%20%E9%9B%B6%E7%AC%AC%E4%B8%89%E6%96%B9%E4%BE%9D%E8%B5%96-brightgreen.svg)](pyproject.toml)
-[![Tests](https://github.com/0xkaka/home-egress-skill/actions/workflows/tests.yml/badge.svg)](https://github.com/0xkaka/home-egress-skill/actions/workflows/tests.yml)
+[![Tests](https://github.com/xizi2333/ur-egress-skill/actions/workflows/tests.yml/badge.svg)](https://github.com/xizi2333/ur-egress-skill/actions/workflows/tests.yml)
 
-[English](README.md) · **简体中文** · [快速开始](#快速开始) · [命令一览](#命令一览) · [v21-增强内容](#v21-增强内容) · [安全边界](#安全边界)
+[English](README.md) · **简体中文** · [快速开始](#快速开始) · [命令一览](#命令一览) · [核心增强功能](#核心增强功能) · [安全边界](#安全边界)
 
 ---
 
@@ -27,14 +27,14 @@
 支持 Antigravity、Claude Code、Codex、Cursor、Hermes、Grok、OpenClaw 等兼容 `SKILL.md` 的 Agent：
 
 ```bash
-npx skills add 0xkaka/home-egress-skill
+npx skills add xizi2333/ur-egress-skill
 ```
 
 或使用免 Node.js、带冲突备份保护的 Shell 安装器：
 
 ```bash
-git clone https://github.com/0xkaka/home-egress-skill.git
-cd home-egress-skill
+git clone https://github.com/xizi2333/ur-egress-skill.git
+cd ur-egress-skill
 ./install.sh --target antigravity --dry-run --backup
 ./install.sh --target antigravity --backup
 ```
@@ -45,8 +45,8 @@ cd home-egress-skill
 
 ```bash
 # 安装 `home-egress` 命令（零第三方运行依赖）
-pipx install git+https://github.com/0xkaka/home-egress-skill.git
-# 或：uv tool install git+https://github.com/0xkaka/home-egress-skill.git
+pipx install git+https://github.com/xizi2333/ur-egress-skill.git
+# 或：uv tool install git+https://github.com/xizi2333/ur-egress-skill.git
 
 # 也可以不安装直接跑（仅需 Python 3.9+ 标准库；实测探针需 curl）
 CLI=skills/home-egress/scripts/egress.py
@@ -100,9 +100,7 @@ $CLI ovpn-audit candidate.ovpn --sanitize-out "$HOME/filtered.ovpn" --json
 
 </details>
 
-## v2.1 增强内容
-
-本仓库基于上游 `residential-egress-skill` v2.0.0 扩展演进，主要改进如下：
+## 核心增强功能
 
 1. **新增 `sing-box` 与 `uri` 导出格式**：`urnetwork export` 除 `clash`、`shadowrocket`、`curl` 外，现原生支持导出 sing-box JSON outbound（HTTPS 自动配置 TLS SNI 与证书校验）及标准百分号编码代理 URI（可直接用于 `ALL_PROXY`、Playwright、Python HTTP 客户端等）。
 2. **新增 `ledger` 台账分析与漂移检测命令**：针对 `check-ip --ledger` 记录的私有 JSONL 台账，一键汇总过检率、历史唯一 IP、国家分布、分标签统计及跨时段 IP 漂移记录；加 `--fail-on-drift` 时检测到漂移即返回退出码 `3`，方便接入定时任务或监控告警。
@@ -125,8 +123,6 @@ REQUIRE_LOOPBACK_TESTS=1 python3 -m unittest discover -s tests -v
 - URnetwork 托管代理与可选 MCP `fetch`（[`.mcp.json`](.mcp.json)）均在服务端终结连接，志愿节点亦由第三方运营；目标网站务必使用 `https://`，切勿经公共家宽池处理网银、支付或主密码。
 - 凭据、私密导出和审计台账均强制 `0600` 普通单链文件且拒绝跟随软链。详见 [SECURITY.md](SECURITY.md)。
 
-## 致谢与许可证
+## 许可证
 
 - 基于 [MIT 许可证](LICENSE) 开源。
-- 衍生并扩展自上游项目 [`Aviatorxx/residential-egress-skill`](https://github.com/Aviatorxx/residential-egress-skill)（MIT, Copyright (c) 2026 Aviatorxx）。
-- 上游生态：[URnetwork](https://ur.io) · [`vpngate-auto-sub`](https://github.com/erick-hj010/vpngate-auto-sub) · [VPN Gate](https://www.vpngate.net/)

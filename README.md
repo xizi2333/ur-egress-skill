@@ -1,12 +1,12 @@
-# home-egress-skill
+# ur-egress-skill
 
-**Verify residential exit IPs with evidence, track cross-session drift, audit OpenVPN configs, and export private URnetwork / VPN Gate routes — built for AI agents and humans.**
+**Verify residential exit IPs with evidence, track cross-session drift, audit OpenVPN configs, and hunt/export private URnetwork / VPN Gate routes — built for AI agents and humans.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B%20stdlib%20only-brightgreen.svg)](pyproject.toml)
-[![Tests](https://github.com/0xkaka/home-egress-skill/actions/workflows/tests.yml/badge.svg)](https://github.com/0xkaka/home-egress-skill/actions/workflows/tests.yml)
+[![Tests](https://github.com/xizi2333/ur-egress-skill/actions/workflows/tests.yml/badge.svg)](https://github.com/xizi2333/ur-egress-skill/actions/workflows/tests.yml)
 
-**English** · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Commands](#commands) · [What's new in v2.1](#whats-new-in-v21) · [Security boundaries](#security-boundaries)
+**English** · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Commands](#commands) · [Key features](#key-features--recent-enhancements) · [Security boundaries](#security-boundaries)
 
 ---
 
@@ -27,14 +27,14 @@
 Install into Antigravity, Claude Code, Codex, Cursor, Hermes, Grok, OpenClaw, or `~/.agents/skills`:
 
 ```bash
-npx skills add 0xkaka/home-egress-skill
+npx skills add xizi2333/ur-egress-skill
 ```
 
 Or use the zero-Node conflict-safe shell installer:
 
 ```bash
-git clone https://github.com/0xkaka/home-egress-skill.git
-cd home-egress-skill
+git clone https://github.com/xizi2333/ur-egress-skill.git
+cd ur-egress-skill
 ./install.sh --target antigravity --dry-run --backup
 ./install.sh --target antigravity --backup
 ```
@@ -45,8 +45,8 @@ Supported `--target` values: `agents,claude,codex,hermes,grok,antigravity,cursor
 
 ```bash
 # Install `home-egress` command (zero runtime dependencies)
-pipx install git+https://github.com/0xkaka/home-egress-skill.git
-# or: uv tool install git+https://github.com/0xkaka/home-egress-skill.git
+pipx install git+https://github.com/xizi2333/ur-egress-skill.git
+# or: uv tool install git+https://github.com/xizi2333/ur-egress-skill.git
 
 # Or run directly without installation (Python 3.9+ stdlib only; live probes need curl)
 CLI=skills/home-egress/scripts/egress.py
@@ -100,9 +100,7 @@ $CLI ovpn-audit candidate.ovpn --sanitize-out "$HOME/filtered.ovpn" --json
 
 </details>
 
-## What's new in v2.1
-
-Building on upstream `residential-egress-skill` v2.0.0, this release adds:
+## Key features & recent enhancements
 
 1. **`sing-box` & `uri` exports**: Export URnetwork hosted proxies directly as sing-box JSON outbounds (with TLS SNI & certificate validation for HTTPS) or standard percent-encoded proxy URIs (`https://`, `http://`, `socks5h://`) for `ALL_PROXY` / Playwright / HTTP clients.
 2. **Audit ledger drift analysis (`ledger`)**: Inspect private `0600` JSONL ledgers from `check-ip --ledger` to report pass rate, unique exit IPs, per-label rollups, and IP drift transitions — with `--fail-on-drift` returning exit code `3` for automated monitoring.
@@ -125,8 +123,6 @@ All tests use Python's built-in `unittest` with synthetic fixtures, isolated tem
 - Hosted URnetwork proxies and optional MCP `fetch` ([`.mcp.json`](.mcp.json)) terminate on URnetwork's servers; volunteer relays are untrusted third parties. Always connect to `https://` targets and never route banking, payment, or primary password traffic over public residential relays.
 - Credentials, exported configs, and audit ledgers use `0600` private files with symlink/hardlink refusal. See [SECURITY.md](SECURITY.md) for full details.
 
-## Credits & License
+## License
 
 - Licensed under the [MIT License](LICENSE).
-- Forked and extended from [`Aviatorxx/residential-egress-skill`](https://github.com/Aviatorxx/residential-egress-skill) (MIT, Copyright (c) 2026 Aviatorxx).
-- Upstream ecosystems: [URnetwork](https://ur.io) · [`vpngate-auto-sub`](https://github.com/erick-hj010/vpngate-auto-sub) · [VPN Gate](https://www.vpngate.net/)

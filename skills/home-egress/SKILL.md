@@ -10,7 +10,7 @@ description: >-
 license: MIT
 metadata:
   version: "2.1.0"
-  homepage: https://github.com/0xkaka/home-egress-skill
+  homepage: https://github.com/xizi2333/ur-egress-skill
 ---
 
 # Home Egress

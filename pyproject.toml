@@ -31,9 +31,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/0xkaka/home-egress-skill"
-Repository = "https://github.com/0xkaka/home-egress-skill"
-Issues = "https://github.com/0xkaka/home-egress-skill/issues"
+Homepage = "https://github.com/xizi2333/ur-egress-skill"
+Repository = "https://github.com/xizi2333/ur-egress-skill"
+Issues = "https://github.com/xizi2333/ur-egress-skill/issues"
 
 [project.scripts]
 home-egress = "egress:main"
